@@ -1,0 +1,135 @@
+// FoMT Android — app/build.gradle
+//
+// THE key file. Applies the engine's shared build script and supplies the
+// FoMT-specific values in the ext.gbaGame map. Adapted from WL4's
+// android/app/build.gradle — same shape, FoMT values. Verified against the
+// pinned engine (mstan/gbarecomp f23317f) gbarecomp-app.gradle + the WL4
+// template's own app/build.gradle, 2026-12-02.
+//
+// How it works (see ANDROID_PLAN.md §2 for the full picture):
+//  - gbarecomp-app.gradle (in the gbarecomp submodule, platform/android/)
+//    builds the AndroidManifest.xml from this map, compiles libmain.so
+//    (game + generated shards + engine runtime) + libSDL2.so, stages the
+//    payload (game_android.toml -> payload/variants/fomt/game.toml),
+//    and produces the APK. FoMT does NOT copy or edit that script.
+//  - The Java shell (GbaSetupActivity / GbaGameActivity / GbaGameConfig /
+//    GbaNative) comes from the engine. FoMT configures it here, nothing more.
+//
+// TRAPS (all verified — do not "simplify" these away):
+//  - The map MUST be `ext.gbaGame` (not `gbaGame`). The engine script reads
+//    `project.ext.gbaGame`; a plain `gbaGame = [...]` fails with
+//    "gbaGame.applicationId is required by gbarecomp-app.gradle".
+//  - `title` is a REQUIRED key. `romSha1` is a LIST (or CSV string).
+//    `payloadVersion` is a STRING ("1", not 1).
+//  - `gameToml`, `gameRoot`, `engineRoot` are REQUIRED keys (Files).
+//  - `activityOrientation` is NOT a map key — the engine DERIVES it from
+//    `orientation` ("landscape-locked" -> "landscape").
+//  - The 16 KB page-alignment flag lives HERE, in `cmakeArguments` —
+//    it is NOT in the engine script. Drop it and Android 15+ kills the
+//    process at load. (WL4 v0.0.3 crash fix; verified: readelf LOAD
+//    segments = 0x4000 on libmain/libSDL2/libc++_shared.)
+//  - FoMT has NO recomp-ui launcher (deliberate). Do NOT add a
+//    `recompUiRoot` key — the engine only passes it to CMake `if` present,
+//    and a path to a nonexistent dir would break the native configure.
+
+plugins {
+    id "com.android.application"
+}
+
+// The Android shell (SDL2, org.gbarecomp activities, manifest, native CMake
+// root, payload staging) is shared by every gbarecomp game and lives in the
+// engine: gbarecomp/platform/android/gbarecomp-app.gradle. Engine checkouts
+// default to the pinned submodule; a feature worktree can be selected with
+// -PgbarecompRoot=... (or the GBARECOMP_ROOT environment variable).
+def gameRoot = rootDir.parentFile
+def pick = { String prop, String env, File fallback ->
+    def v = providers.gradleProperty(prop).orNull ?: System.getenv(env)
+    return v ? new File(v) : fallback
+}
+def engineRoot = pick("gbarecompRoot", "GBARECOMP_ROOT", new File(gameRoot, "gbarecomp"))
+
+ext.gbaGame = [
+    // --- Identity -------------------------------------------------------
+    // applicationId is a PLACEHOLDER — Ray's call (his own reverse-domain).
+    applicationId : "com.ray.fomt",
+    versionCode   : 1,
+    versionName   : "0.1.0",
+    title         : "Harvest Moon: Friends of Mineral Town",
+    romLabel      : "Harvest Moon: Friends of Mineral Town ROM",
+
+    // --- ROM ------------------------------------------------------------
+    // Harvest Moon: Friends of Mineral Town (USA), 8 MiB.
+    // SHA-1 verified against src/fomt_rom_identity.h. The player supplies
+    // their OWN ROM at first-run setup (SAF) — never shipped in the APK.
+    romSha1       : ["a2fc3574f0a65a4fcf7682fb274b9d7eebdef963"],
+    romSize       : 8388608,
+    romFile       : "fomt_usa.gba",
+
+    // --- BIOS -----------------------------------------------------------
+    // FoMT REQUIRES a BIOS dump (biosRequired: true). WL4 sets this false
+    // and boots via a synthetic stub — that does NOT apply here: the
+    // runtime's LLE BIOS is the default path and HLE falls through to LLE.
+    // The player supplies their OWN BIOS dump at first-run setup (SAF).
+    // Never shipped, never suggested for download.
+    // biosSha1 is listed explicitly even though the engine default is the
+    // same value — it makes the requirement visible in one place.
+    // The BIOS is 16 KiB (16,384 bytes), NOT 256 KiB — the private-build
+    // Gradle check rejects any other size.
+    biosRequired  : true,
+    biosSha1      : "300c20df6731a33952ded8c436f7f186d25d3492",
+
+    // --- 16 KB page alignment (Android 15+) ----------------------------
+    // 16 KB-page devices (Android 15+) refuse 4 KB-aligned .so files at
+    // dlopen; align every shared lib (libmain.so + libSDL2.so) to 16 KB.
+    // The SDL2 CMake builds it as SHARED with the same linker flags, so
+    // the flag covers it too.
+    cmakeArguments: ["-DCMAKE_SHARED_LINKER_FLAGS=-Wl,-z,max-page-size=16384"],
+
+    // --- Presentation ---------------------------------------------------
+    // GBA is landscape. "landscape-locked" -> activityOrientation "landscape".
+    orientation   : "landscape-locked",
+
+    // --- Payload --------------------------------------------------------
+    // Bump payloadVersion EVERY time game_android.toml changes, or installed
+    // players keep the old staged TOML (the payload installs once per version).
+    payloadVersion: "1",
+
+    // Shown on the setup screen under the asset cards.
+    setupNote     : "Harvest Moon: Friends of Mineral Town (USA). Supply your own ROM and GBA BIOS dump — neither is included in the APK.",
+
+    // --- Input ----------------------------------------------------------
+    // FoMT has no gyro controls. The setup screen's gyro status line stays hidden.
+    gyro          : false,
+
+    // --- Variant / files ------------------------------------------------
+    variant       : "fomt",
+    gameToml      : new File(rootDir, "game_android.toml"),
+    gameRoot      : gameRoot,
+    engineRoot    : engineRoot,
+    // NO recompUiRoot — FoMT deliberately has no recomp-ui launcher.
+
+    // --- ABIs -----------------------------------------------------------
+    // arm64 phones for releases; debug adds x86_64 for the stock emulator.
+    // Overridable per-build with -PgbaAbis=x86_64 (emulator-only iteration).
+    releaseAbis   : ["arm64-v8a"],
+
+    // --- Native saves (engine feature at the pinned f23317f) ------------
+    // Opts the game into the engine's native-save path: the save lives at
+    // <files>/saves/fomt_usa.sav, the setup screen gains a "Saved game"
+    // card (Import / Export / Export Previous), and a "Saved game" app-icon
+    // shortcut appears. 32,768 bytes = 2 slots x 0x3FEC + 0x28 header.
+    // Requires the one-line main.cpp change:
+    //   opts.launcher_native_save_managed_externally = true
+    // (keeps the legacy launcher SRAM Import/Clear row absent so the two
+    // save paths cannot fight). See ANDROID_PLAN.md §6.
+    saveFile      : "saves/fomt_usa.sav",
+    saveBytes     : 32768,
+]
+
+apply from: new File(engineRoot, "platform/android/gbarecomp-app.gradle")
+
+// Native symbol-table extraction for the Play Console is a multi-GB RAM
+// spike and useless for side-loaded APKs — skip it on this 4 GB box.
+tasks.whenTaskAdded { t ->
+    if (t.name.contains("extractReleaseNativeSymbolTables")) t.enabled = false
+}

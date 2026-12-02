@@ -31,6 +31,10 @@ local.properties
 app/build/
 
 # --- CMake / native build ---
+build-desktop/
+recomp_cache/
+recomp_coverage_*.json
+recomp_master_misses_*.toml.frag
 cmake-build-*/
 CMakeCache.txt
 CMakeFiles/

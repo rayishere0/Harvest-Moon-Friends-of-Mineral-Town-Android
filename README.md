@@ -1,139 +1,85 @@
-# Harvest Moon: Friends of Mineral Town — Android (native port)
+# FoMT Android Port — DRAFT SCAFFOLD
 
-A native Android port of the 2003 Game Boy Advance game *Harvest Moon:
-Friends of Mineral Town* (US), built by static recompilation with
-[mstan/gbarecomp](https://github.com/mstan/gbarecomp). The ROM's ARM/Thumb
-machine code is translated once into native C++ and linked against a
-shared GBA hardware runtime. No emulator core, no interpreter at runtime,
-no shipped `.gba` ROM.
+**Status: DRAFT. Not a finished port. Not in the repo. Not pushed. Not a PR.**
 
-Gameplay from the original Game Boy Advance release (2003). These are not
-screenshots of this port — it has none yet; the desktop build has only run
-headless so far.
+This is the shape of the Android project for Ray's Harvest Moon: Friends of Mineral Town
+native Android port (gbarecomp static recompilation), for review before anything goes
+to a branch. The full reasoning, version pins, and ordered steps are in the companion
+plan: [`../ANDROID_PLAN.md`](../ANDROID_PLAN.md).
 
-| | |
-| --- | --- |
-| ![Title screen](docs/screenshots/title-screen.png)<br>Title screen | ![The farm](docs/screenshots/farm.png)<br>The farm |
-| ![Mineral Town map](docs/screenshots/town-map.png)<br>Mineral Town map | ![Mining for a Power Berry](docs/screenshots/mine.jpg)<br>Mining for a Power Berry |
-
-## Hard constraint
-
-**Native port only.** The shipped build must pass `GBARECOMP_STRICT_STATIC=1`
-on desktop first (`COVERAGE: FULLY_STATIC`, zero interpreted instructions,
-zero dispatch misses). On Android there is no toolchain, so any coverage
-hole would fall back to the interpreter bridge — that is not a shippable
-state, however loudly it is logged.
-
-## What this is
-
-The game code itself is recompiled to run natively on ARM64. The gbarecomp
-runtime underneath models the GBA hardware: tile and bitmap video, sprites,
-palettes, blending, DMA, timers, interrupts, audio (the game's own m4a
-engine, recompiled — not reimplemented), and SRAM saves. The player's ROM
-file stays the data source at runtime; it is loaded behind the runtime's
-bus, never embedded in the build.
-
-## Status (2026-11-22)
-
-- PRs #1–#10 merged: the regen pipeline, the desktop shell, and eight
-  strict-static hint PRs (`game.toml` now carries 1 `[[code_copy]]`,
-  6 `[[extra_func]]`, 2 `[[resume_range]]`).
-- The desktop build works. The first translation run found 1,107
-  functions. The BIOS is recompiled and the real intro runs under LLE.
-- The strict-static burndown is in progress on desktop. The current step
-  is one long non-strict coverage run to collect the remaining misses
-  into a single batch of hints, instead of one PR per miss.
-- Known runtime gaps, separate from the burndown: mosaic is unimplemented
-  in the PPU; the mid-frame raster split still needs verification; the
-  SRAM routines copy themselves onto the stack at a moving address; SWI
-  0x2A is unproven.
-- No release, no APK, no device testing yet. Android packaging comes
-  after desktop `FULLY_STATIC` (see `LAYOUT.md`).
-
-Full record: `docs/PROBE.md`.
-
-## What you need (your own dumps — never download these)
-
-- Harvest Moon: Friends of Mineral Town (USA), SHA-1
-  `a2fc3574f0a65a4fcf7682fb274b9d7eebdef963`.
-- A GBA BIOS dump (required even with BIOS HLE on).
-
-The ROM, BIOS dump, and generated C++ are **never redistributed**: each
-builder regenerates them from their own dump. The public APK will contain
-no ROM/BIOS — the player supplies both at first-run setup (SHA-1/size
-verified).
-
-## Build
-
-0. Upstream sanity (Windows): MSYS2 + devkitARM + `notyourav/agbcc`
-   branch `cp`; place your ROM as `baserom.gba` in a StanHash/fomt
-   checkout; `make compare` → OK. A fail here does NOT block the port —
-   it just means finder-only mode (no decomp symbols).
-1. `tools/fetch-upstream.sh` — pins gbarecomp + fomt.
-2. `tools/regen.sh --rom <your ROM>` — ROM gate → stamp identity →
-   decomp build + md5 (if step 0 passed) → symbol import → `gba_recompile`
-   → `variants/fomt/generated/`.
-3. Desktop build + strict-static run (see `docs/PROBE.md` §9):
-   ```
-   cmake -S . -B build-desktop -DCMAKE_BUILD_TYPE=Release
-   cmake --build build-desktop -j4
-   GBARECOMP_STRICT_STATIC=1 ./build-desktop/FoMTRecomp --no-window --frames 3600
-   ```
-   A pass prints `COVERAGE: FULLY_STATIC`. Under strict-static the run
-   aborts on the first miss and the stderr line names the missing PC —
-   add it as a `[[extra_func]]` / `[[resume_range]]` hint in
-   `variants/fomt/game.toml`, re-run `tools/regen.sh`, rebuild, re-run.
-   A run *without* the strict flag keeps going through misses and collects
-   them all into `recomp_master_misses_A4NE.toml.frag` — the batch route.
-   Run from the repo root (game.toml paths resolve relative to the TOML
-   file). SDL2 is optional for the headless run; install it for a window
-   (MSYS2: `mingw-w64-x86_64-SDL2`).
-4. Android packaging comes after desktop `FULLY_STATIC`, following the
-   Wario Land 4 shape in `docs/PROBE.md` §7 (Gradle, first-run setup flow
-   where the player supplies their own ROM/BIOS).
-
-## Project layout
+## What is here
 
 ```
-Harvest-Moon-Friends-of-Mineral-Town-Android/
-  README.md                # this file
-  LAYOUT.md                # repo layout, phasing, what was replaced
-  docs/PROBE.md            # gbarecomp probe write-up (the full record)
-  docs/screenshots/        # original GBA release screenshots (above)
-  gbarecomp/               # pinned SUBMODULE (PolyForm Noncommercial 1.0.0)
-  tools/
-    fetch-upstream.sh      # pins: gbarecomp rev + fomt b8471ae06
-    regen.sh               # ROM gate → stamp → decomp+md5 → symbols → recompile
-  variants/fomt/
-    game.toml              # entry seeds, [[extra_func]], [[data_range]],
-                           # [[jump_table]], [[code_copy]], [save], [bios]
-    generated/             # gitignored build output, NEVER committed
-  src/
-    main.cpp               # desktop shell
-    fomt_rom_identity.h    # regen-generated (SHA-1/CRC32)
-  .gitignore               # ROMs, BIOS, generated/, saves, third_party/
+scaffold/
+  README.md                      # this file
+  android/
+    build.gradle                 # root: AGP 8.10.1 (WL4 pattern, unchanged)
+    settings.gradle              # rootProject.name = "HarvestMoonFoMT"
+    gradle.properties            # memory caps (WL4 pattern, unchanged)
+    gradle/wrapper/gradle-wrapper.properties   # Gradle 8.11.1
+    app/build.gradle             # THE key file: ext.gbaGame map with FoMT values
+    game_android.toml            # Android runtime variant of the game TOML
+    README.md                    # build / run / validate instructions (FoMT)
+    app/src/main/res/values/strings.xml        # app_name
+    app/src/main/res/mipmap-{mdpi,hdpi,xhdpi,xxhdpi,xxxhdpi}/   # legacy icon PNGs (empty — see below)
+    app/src/main/res/mipmap-anydpi-v26/ + values/ic_launcher_background.xml  # adaptive icon (empty — see below)
 ```
 
-## License
+## What is deliberately NOT here
 
-- The gbarecomp engine is **PolyForm Noncommercial 1.0.0** (+
-  `PERMISSIONS.md`): free releases only — donations and ads are OK, but
-  no paid APK, subscriptions, paid early access, or paid content. The
-  `LICENSE` + `PERMISSIONS.md` statements must travel with the code. No
-  sublicensing. Commercial use needs a separate licence from the engine
-  author. Two engine files (`bios_hle`) are MPL-2.0.
-- This repo's own code (shell, configs, scripts, patches) has no licence
-  chosen yet — there is no `LICENSE` file until Ray picks one.
-- The StanHash/fomt decomp has no licence file; it is fetched at build
-  time as a symbol source only, never vendored.
+- **No `gradlew` / `gradlew.bat` / wrapper jar.** These are standard Gradle bootstrap
+  files, identical in every Gradle project. Generate them once in `android/` with:
+  `gradle wrapper --gradle-version 8.11.1` (needs a Gradle install), or copy them
+  from any existing Gradle project. They are not FoMT-specific and are not reviewed here.
+- **No app icon.** The `mipmap-*/` directories are empty placeholders. The icon must
+  be **original art** (never the retail box art / Nintendo assets). Ray's call on the
+  design — a simple harvest-moon / farm motif drawn fresh, or a text monogram.
+  The manifest references it as `@mipmap/ic_launcher` (+ `@mipmap/ic_launcher`
+  roundIcon). Provide the standard adaptive-icon set (WL4 pattern):
+  `mipmap-anydpi-v26/ic_launcher.xml` + `values/ic_launcher_background.xml`,
+  plus legacy PNGs at all densities (`mipmap-mdpi` 48×48, `mipmap-hdpi` 72×72,
+  `mipmap-xhdpi` 96×96, `mipmap-xxhdpi` 144×144, `mipmap-xxxhdpi` 192×192).
+  minSdk is 28, so adaptive icons always apply. The engine res dir never had an
+  icon; the game res dir is the sole source.
+- **No Java/Kotlin, no AndroidManifest.xml, no JNI code.** All of that is engine-owned
+  (`gbarecomp/platform/android/`) and is applied from the submodule — see the plan §2.
+  FoMT does not copy or fork the engine shell.
+- **No ROM, no BIOS, no generated code, no `.sav`.** Never in the scaffold, never in
+  the repo. The player supplies their own ROM + BIOS at first-run setup (SAF).
+- **No `variants/fomt/game_android.toml`.** The plan resolves the LAYOUT.md dual
+  listing to ONE file: `android/game_android.toml` (WL4 pattern). Do not maintain two.
 
-## Credits
+## Decisions Ray still owes (before this lands on a branch)
 
-- [mstan/gbarecomp](https://github.com/mstan/gbarecomp) — the static
-  recompiler and GBA runtime this port is built on.
-- [StanHash/fomt](https://github.com/StanHash/fomt) — the partial
-  decompilation, used as a symbol source for the recompiler.
-- [Gitsnup/warioland4-recomp](https://github.com/Gitsnup/warioland4-recomp)
-  — the reference port: a shipped gbarecomp game on Linux and Android.
-- [mstan/MegaManZeroRecomp](https://github.com/mstan/MegaManZeroRecomp)
-  — proof a game ships with zero decomp input.
+1. **`applicationId`** — the scaffold uses `com.ray.fomt` as a placeholder.
+   Ray's call (his own reverse-domain, e.g. `com.ray.fomt` or another).
+2. **App icon** — original art direction (see above).
+3. **`versionName`** — scaffold starts at `0.1.0`; Ray's call when the first
+   release is cut.
+
+## How this becomes a branch (after review)
+
+1. Copy `scaffold/android/` → `<repo>/android/` on a feature branch
+   (e.g. `android-port-scaffold`).
+2. Generate the Gradle wrapper files in `<repo>/android/` (`gradle wrapper`).
+3. Add the app icon into `app/src/main/res/mipmap-*/`.
+4. Wire native saves: one line in `src/main.cpp`
+   (`opts.launcher_native_save_managed_externally = true`) — see plan §6.
+5. Extend `tools/regen.sh` to stamp `game_android.toml` + `app/build.gradle`
+   (its own comment already flags this) — see plan §8 step 3.
+6. Build debug, install, run the setup-screen smoke test — see `android/README.md`.
+7. Open the PR with an **EMPTY body** (Ray's standing rule).
+
+## Key values (all verified against the repo + WL4 template)
+
+| Value | FoMT | Source |
+|---|---|---|
+| ROM SHA-1 | `a2fc3574f0a65a4fcf7682fb274b9d7eebdef963` | `src/fomt_rom_identity.h` |
+| ROM size | 8,388,608 (8 MiB) | ROM is 8 MiB |
+| BIOS SHA-1 | `300c20df6731a33952ded8c436f7f186d25d3492` | `variants/fomt/game.toml` |
+| BIOS required | **true** (WL4: false) | PROBE.md §6.7 — LLE BIOS is the default path |
+| Save | `saves/fomt_usa.sav`, 32,768 bytes | 2 slots × 0x3FEC + 0x28 = 0x8000 |
+| Orientation | landscape-locked | WL4 pattern; GBA is landscape |
+| NDK / CMake / AGP / Gradle | 27.1.12297006 / 3.22.1 / 8.10.1 / 8.11.1 | WL4-proven pins |
+| ABIs | release `arm64-v8a`; debug adds `x86_64` | `gbarecomp-app.gradle` |
+| minSdk / targetSdk / compileSdk | 28 / 35 / 35 | `gbarecomp-app.gradle` |

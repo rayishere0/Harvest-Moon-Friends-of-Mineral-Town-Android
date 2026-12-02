@@ -1,0 +1,22 @@
+// FoMT Android — root build.gradle
+//
+// WL4 pattern, unchanged. The Android Gradle Plugin version is pinned here;
+// everything game-specific lives in app/build.gradle (the gbaGame map) and
+// in the engine's gbarecomp-app.gradle (applied from the gbarecomp submodule).
+
+buildscript {
+    repositories {
+        google()
+        mavenCentral()
+    }
+    dependencies {
+        classpath 'com.android.tools.build:gradle:8.10.1'
+    }
+}
+
+allprojects {
+    repositories {
+        google()
+        mavenCentral()
+    }
+}

@@ -1,0 +1,8 @@
+// FoMT Android — settings.gradle
+//
+// WL4 pattern. rootProject.name is the Gradle project name only — it is NOT
+// the app name shown on the phone (that is strings.xml app_name) and NOT the
+// applicationId (that is the gbaGame map in app/build.gradle).
+
+rootProject.name = "HarvestMoonFoMT"
+include ":app"

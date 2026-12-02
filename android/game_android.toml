@@ -1,0 +1,83 @@
+# game_android.toml — Harvest Moon: Friends of Mineral Town (Android runtime variant)
+#
+# Adapted from WL4's android/game_android.toml — same sections, FoMT values.
+# Gradle stages this file as payload/variants/fomt/game.toml; the desktop
+# variants/fomt/game.toml remains the regeneration source (tools/regen.sh
+# stamps the ROM identity into BOTH — its own comment flags that the Android
+# stamping lands with this work).
+#
+# Path note: [rom]/[bios] paths are relative to the STAGED PAYLOAD root
+# (../../roms/..., ../../bios/... — the same relative shape WL4 uses),
+# NOT to the repo. The desktop game.toml keeps its desktop-relative paths.
+# Do not "fix" one to match the other.
+
+[game]
+name           = "Harvest Moon: Friends of Mineral Town"
+short_name     = "fomt"
+default_region = "usa"
+
+# ── BIOS identity ────────────────────────────────────────────────────
+#
+# The GBA BIOS is real, executed code. The runner refuses to launch
+# without a hash-verified BIOS. FoMT requires a BIOS dump even with HLE
+# on (the LLE BIOS is the default path; HLE falls through to LLE).
+# The player supplies their own dump at first-run setup (SAF).
+[bios]
+path = "../../bios/gba_bios.bin"
+sha1 = "300c20df6731a33952ded8c436f7f186d25d3492"
+
+# ── ROM identity ─────────────────────────────────────────────────────
+#
+# rom = the player's legally dumped ROM image (not in this repo).
+# sha1 = expected SHA-1; if it doesn't match, the runner refuses to launch.
+[rom]
+path = "../../roms/fomt_usa.gba"
+sha1 = "a2fc3574f0a65a4fcf7682fb274b9d7eebdef963"
+md5  = "80355c831a7a25b0f70dc021ebd344f1"
+
+# ── Recompiler entry & layout ───────────────────────────────────────
+[recompiler]
+entry_point = "0x08000000"
+seeds         = "variants/fomt/symbols/imported_symbols.tsv"
+boundaries    = "variants/fomt/symbols/function_boundaries.tsv"
+out_dir       = "variants/fomt/generated"
+strict        = true
+
+# ── Save chip ────────────────────────────────────────────────────────
+#
+# FoMT uses 32 KiB SRAM: 2 save slots, each 0x3FEC + 0x28 header =
+# 0x28 + 2 x 0x3FEC = 0x8000 = 32,768 bytes exactly.
+# (Do not use 0x7FF8/32,760 — the earlier wrong figure.)
+[save]
+type = "sram"
+size = 32768
+
+# ── Runtime ─────────────────────────────────────────────────────────
+[runtime]
+debug_port    = 19843
+window_title  = "FoMTRecomp"
+
+# ── Video ───────────────────────────────────────────────────────────
+# Present-time screen-color simulation. "frontlit" is the faithful look
+# for GBA art authored for the original reflective panel.
+[video]
+screen = "frontlit"
+# NO view_width — FoMT is native 240x160, NO widescreen (the raster split
+# complicates it; the repo deliberately has none). Do not add it.
+
+# ── Audio ───────────────────────────────────────────────────────────
+# MP2K (m4a) shadow mixer: differential verifier only. FoMT has no
+# Music/SFX split mute (main.cpp deliberately has none), so start OFF
+# and revisit only on device evidence.
+[audio]
+shadow = false
+
+# ── Function table (dispatch hints) ─────────────────────────────────
+#
+# The desktop game.toml carries the [[extra_func]] / [[resume_range]] /
+# [[jump_table]] / [[code_copy]] hints. This Android variant keeps the
+# table empty here — the hints live in the desktop TOML and are applied
+# at regeneration time. Do not duplicate them here.
+[functions]
+arm   = []
+thumb = []

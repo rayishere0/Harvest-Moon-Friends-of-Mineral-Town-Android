@@ -1,0 +1,9 @@
+# Android / Gradle build outputs
+build/
+app/build/
+.gradle/
+.cxx/
+local.properties
+signing.local.properties
+*.apk
+*.aab

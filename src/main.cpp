@@ -78,6 +78,7 @@ int fomt_main(int argc, char** argv) {
     opts.launcher_save_path = "saves/fomt_usa.sav";
 #if defined(__ANDROID__)
     opts.ui_touch_friendly = true;
+    opts.launcher_native_save_managed_externally = true;
 #endif
 
     std::vector<char*> av;
