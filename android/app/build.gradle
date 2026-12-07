@@ -92,7 +92,7 @@ ext.gbaGame = [
     // --- Payload --------------------------------------------------------
     // Bump payloadVersion EVERY time game_android.toml changes, or installed
     // players keep the old staged TOML (the payload installs once per version).
-    payloadVersion: "1",
+    payloadVersion: "3",
 
     // Shown on the setup screen under the asset cards.
     setupNote     : "Harvest Moon: Friends of Mineral Town (USA). Supply your own ROM and GBA BIOS dump — neither is included in the APK.",

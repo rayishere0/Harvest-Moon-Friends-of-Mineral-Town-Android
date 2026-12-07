@@ -71,6 +71,10 @@ target_link_libraries(${FOMT_TARGET} PRIVATE
     "-Wl,--end-group"
 )
 
+if(ANDROID)
+    target_link_libraries(${FOMT_TARGET} PRIVATE log)
+endif()
+
 target_compile_definitions(${FOMT_TARGET} PRIVATE
     GBARECOMP_DEFAULT_DEBUG_PORT=19843
     GBARECOMP_WINDOW_TITLE="FoMTRecomp"

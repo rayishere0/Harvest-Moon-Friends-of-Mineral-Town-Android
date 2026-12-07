@@ -27,6 +27,10 @@
 #include "mobile_platform.h"
 #include "runtime.h"
 
+#if defined(__ANDROID__)
+#include <android/log.h>
+#endif
+
 #ifndef GBARECOMP_DEFAULT_GAME_CONFIG
 #define GBARECOMP_DEFAULT_GAME_CONFIG "variants/fomt/game.toml"
 #endif
@@ -84,7 +88,17 @@ int fomt_main(int argc, char** argv) {
     std::vector<char*> av;
     av.reserve(args.size());
     for (auto& arg : args) av.push_back(arg.data());
-    return gbarecomp::run_game(static_cast<int>(av.size()), av.data(), opts);
+#if defined(__ANDROID__)
+    __android_log_print(ANDROID_LOG_INFO, "gbarecomp", "fomt_main: starting run_game (args count=%zu)", av.size());
+    for (size_t k = 0; k < av.size(); ++k) {
+        __android_log_print(ANDROID_LOG_INFO, "gbarecomp", "  arg[%zu]=%s", k, av[k]);
+    }
+#endif
+    int res = gbarecomp::run_game(static_cast<int>(av.size()), av.data(), opts);
+#if defined(__ANDROID__)
+    __android_log_print(ANDROID_LOG_INFO, "gbarecomp", "fomt_main: run_game returned %d", res);
+#endif
+    return res;
 }
 
 #if defined(__ANDROID__)
